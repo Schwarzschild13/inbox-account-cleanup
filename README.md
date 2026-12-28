@@ -2,14 +2,16 @@
 
 A [Claude](https://claude.ai) skill that finds the online accounts and newsletters tied to your Gmail, then builds a private page to work through them.
 
-![The Account cleanup page, showing invented accounts grouped by category](docs/screenshot.png)
+![The Account cleanup page: names in columns like an address book, with one account open beside them](docs/screenshot.png)
 
 *The accounts in this picture are invented.*
 
 ## What you get
 
-- **Accounts tab:** every service you seem to have signed up for, with its status and last sign of use. Mark each one Keep, Update or Delete. Anything that needs attention, such as a sign-in alert or a deletion deadline, comes first.
+- **Accounts tab:** every service you seem to have signed up for, with its status and last sign of use. Mark each one Keep, Update or Delete. Anything that needs attention, such as a sign-in alert or a deletion deadline, comes first. Deleted names get a red line through them, and the page moves on to the next account.
 - **Emails tab:** every newsletter and notification sender. Unsubscribe with the sender's own link, or move all of that sender's emails to Trash after a count and a confirm step.
+
+The page works on phones and computers, in light and dark.
 
 ## You need
 
