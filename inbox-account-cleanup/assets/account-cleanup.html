@@ -175,7 +175,7 @@ let f={tab:'acc',show:'all',mshow:'all',group:'letter',mgroup:'letter'};
 try{f={...f,...JSON.parse(localStorage.getItem('book')||'{}')}}catch{}
 let q='',cur=null,runIn='first',sheet=false,hold=0,later=0,go=0,sig='',esig='',way='';
 let base=[],extra=[],mail=[],marks=new Map(),mm=new Map(),trashed=new Map(),db=null,root='',mode='loading',undo=null,tt=0,pend=null;
-const busy={},dirty={},cid=c=>'c'+Math.max(0,CATS.indexOf(c)),M=()=>f.tab==='mail';
+const busy={},dirty={},held={},cid=c=>'c'+Math.max(0,CATS.indexOf(c)),M=()=>f.tab==='mail';
 const all=()=>[...base,...extra],pool=()=>M()?mail:all(),item=id=>pool().find(x=>x.id===id),by=id=>all().find(a=>a.id===id);
 const num=n=>`${n.toLocaleString('en-GB')} email${n===1?'':'s'}`,many=(n,w)=>`${n.toLocaleString('en-GB')} ${w}${n===1?'':'s'}`;
 const day=s=>{const[y,m,d]=String(s||'').split('-').map(Number);return y?new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''};
@@ -253,7 +253,7 @@ function onward(id){hold=Date.now()+600;clearTimeout(go);const R=run(),i=R.findI
 /* ---------- saving ---------- */
 function say(t){$('note').textContent=t;$('note').hidden=!t}
 function flush(k){if(!db)return;const src=k==='mail'?[...mm].map(([id,x])=>[id,{v:x.v}]):all().filter(a=>cid(a.cat)===k&&marks.get(a.id)).map(a=>{const x=marks.get(a.id);return[a.id,{v:x.v,done:!!x.done}]});if(busy[k]){dirty[k]=1;return}busy[k]=1;dirty[k]=0;const m=Object.fromEntries(src);
- db.doc(`${root}/marks/${k}`).set({m}).then(()=>say(''),()=>say('That change did not save. Check your connection and mark it again.')).then(()=>{busy[k]=0;if(dirty[k])flush(k)})}
+ db.doc(`${root}/marks/${k}`).set({m}).then(()=>{held[k]=0;const w=Object.keys(held).filter(x=>held[x]);if(w.length)w.forEach(flush);else say('')},()=>{held[k]=1;say('Your last change did not save. It stays here and is tried again with your next change.')}).then(()=>{busy[k]=0;if(dirty[k])flush(k)})}
 function apply(ch){const ks=new Set();for(const[a,m]of ch){m?marks.set(a.id,m):marks.delete(a.id);ks.add(cid(a.cat))}draw();if(cur)entry();ks.forEach(flush)}
 const undone=(ch,back)=>()=>{hold=0;clearTimeout(go);if(ch.length===1&&ch[0][0].id!==cur&&item(ch[0][0].id)){back();show(ch[0][0].id,'back')}else back()};
 function change(ch,text){const old=ch.map(([a])=>[a,marks.get(a.id)]);apply(ch);toast(text,undone(ch,()=>apply(old)))}
@@ -366,7 +366,7 @@ async function boot(){draw();const slow=setTimeout(()=>{if(mode==='loading')say(
  const on=(k,fn)=>d.collection(`${root}/${k}`).onSnapshot(s=>{if(!got.has(k)&&s.metadata?.fromCache&&!s.docs.length)return;fn(s.docs);got.add(k);if(mode!=='loading')draw();else if(got.size===3){say('');db=d;go('saved')}},fail);
  on('catalog',D=>{base=D.filter(x=>x.id==='main').flatMap(x=>x.data().items||[]).map(clean);mail=D.filter(x=>x.id==='mail').flatMap(x=>x.data().items||[]).map(x=>({acc:'',subj:'',date:'',url:'',q:'',...x,id:String(x.id),name:String(x.name||'Sender')}))});
  on('extra',D=>{extra=D.map(x=>clean({...x.data(),id:x.id,own:true}))});
- on('marks',D=>{const keepIds=new Map([...marks].filter(([id])=>{const a=by(id);return a&&busy[cid(a.cat)]}));marks=new Map();const gmail=D.find(x=>x.id==='mail');if(!busy.trash)trashed=new Map(Object.entries(D.find(x=>x.id==='trash')?.data().m||{}).filter(([,t])=>t?.n>0));if(!busy.mail)mm=new Map(Object.entries(gmail?.data().m||{}).filter(([,m])=>['keep','go','out'].includes(m.v)));for(const x of D)if(x.id!=='mail'&&x.id!=='trash'&&!busy[x.id])for(const[id,m]of Object.entries(x.data().m||{}))if(['keep','update','delete'].includes(m.v))marks.set(id,{v:m.v,done:!!m.done});keepIds.forEach((m,id)=>marks.set(id,m))})}
+ on('marks',D=>{const keepIds=new Map([...marks].filter(([id])=>{const a=by(id);return a&&(busy[cid(a.cat)]||held[cid(a.cat)])}));marks=new Map();const gmail=D.find(x=>x.id==='mail');if(!busy.trash)trashed=new Map(Object.entries(D.find(x=>x.id==='trash')?.data().m||{}).filter(([,t])=>t?.n>0));if(!busy.mail&&!held.mail)mm=new Map(Object.entries(gmail?.data().m||{}).filter(([,m])=>['keep','go','out'].includes(m.v)));for(const x of D)if(x.id!=='mail'&&x.id!=='trash'&&!busy[x.id]&&!held[x.id])for(const[id,m]of Object.entries(x.data().m||{}))if(['keep','update','delete'].includes(m.v))marks.set(id,{v:m.v,done:!!m.done});keepIds.forEach((m,id)=>marks.set(id,m))})}
 window.claude?.hot?.snapshot?.(()=>({f,cur:narrow.matches?null:cur,runIn,form:$('dlg').open?form():null}));
 const start=x=>{if(x?.f&&x.f.group){f={...f,...x.f};cur=x.cur||null;runIn=x.runIn||'first'}pend=x?.form||null;boot()};
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
