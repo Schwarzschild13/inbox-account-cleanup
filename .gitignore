@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Data the script writes or reads. It holds private email details and must not be committed.
+rows.json
+links.json
+accounts.json
+senders.json
+main.json
+mail.json
+previous-*.json
+*.skill
