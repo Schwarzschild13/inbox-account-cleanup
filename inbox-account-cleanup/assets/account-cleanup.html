@@ -44,6 +44,9 @@ input[type=checkbox]{display:grid;place-content:center}input[type=checkbox]:chec
 .tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
 .bar .field{width:250px;margin-left:auto}
 #theme{display:grid;place-content:center;width:44px;height:44px;flex:none;margin-right:-12px}#theme svg{display:block;width:20px;height:20px;transition:transform .32s var(--ease)}:root[data-now=dark] #theme svg{transform:rotate(180deg)}
+/* theme change: the new theme spreads from the toggle; see wave() */
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+:root[data-wave] :is(a,button,.nm,.btn,input){transition:none!important}
 #note{padding:12px 40px;border-bottom:1px solid var(--line);font-weight:500}
 
 /* the book */
@@ -299,7 +302,14 @@ $('copy').onclick=async()=>{const L=view().G.flatMap(g=>g[1]),t=[$('cnt').textCo
 {const root=document.documentElement,sys=matchMedia('(prefers-color-scheme:dark)'),base=()=>root.dataset.theme||(sys.matches?'dark':'light'),now=()=>root.dataset.pick||base();
  const label=()=>{root.dataset.now=now();const t=`Switch to ${now()==='dark'?'light':'dark'} theme`;$('theme').title=t;$('theme').setAttribute('aria-label',t)};
  // picking the theme the device already uses goes back to following the device
- $('theme').onclick=()=>{const n=now()==='dark'?'light':'dark',own=n!==base();if(own)root.dataset.pick=n;else delete root.dataset.pick;try{own?localStorage.setItem('theme',n):localStorage.removeItem('theme')}catch{}label()};
+ const flip=()=>{const n=now()==='dark'?'light':'dark',own=n!==base();if(own)root.dataset.pick=n;else delete root.dataset.pick;try{own?localStorage.setItem('theme',n):localStorage.removeItem('theme')}catch{}label()};
+ // outlines of a growing circle whose edge ripples, from the button to past the farthest corner
+ const wave=(x,y)=>{const far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+48;return Array.from({length:11},(_,i)=>{const t=i/10,r=far*t,a=Math.min(44,r*.1);return'polygon('+Array.from({length:240},(_,j)=>{const o=j/120*Math.PI,d=r+a*(.6*Math.sin(8*o+5*t)+.4*Math.sin(13*o-7*t));return`${(x+d*Math.cos(o)).toFixed(1)}px ${(y+d*Math.sin(o)).toFixed(1)}px`}).join()+')'})};
+ let waves=0;
+ $('theme').onclick=()=>{if(!document.startViewTransition||matchMedia('(prefers-reduced-motion:reduce)').matches)return flip();
+  const b=$('theme').getBoundingClientRect(),id=++waves;root.dataset.wave='';const v=document.startViewTransition(flip);
+  v.ready.then(()=>root.animate({clipPath:wave(b.left+b.width/2,b.top+b.height/2)},{duration:850,easing:'cubic-bezier(.45,.05,.35,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
+  v.finished.catch(()=>{}).then(()=>{if(id===waves)delete root.dataset.wave})};
  sys.addEventListener('change',label);new MutationObserver(label).observe(root,{attributeFilter:['data-theme']});label()}
 
 /* ---------- add account ---------- */
