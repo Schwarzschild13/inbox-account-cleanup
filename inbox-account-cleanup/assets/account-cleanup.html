@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Account cleanup</title>
+<script>try{const m=localStorage.getItem('theme');if(m==='light'||m==='dark')document.documentElement.dataset.pick=m}catch{}</script>
 <meta name="claude:search" content="An account and newsletter cleanup tool, laid out like an address book. One tab lists a person's online accounts by name to mark Keep, Update or Delete. The other lists senders that email them, with an unsubscribe link. Each entry can also move that sender's emails to the Gmail Trash after a confirm step. Black on white with serif names in columns and one red pencil line. Also known as an account manager, unsubscribe list or digital declutter tool.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600&family=Newsreader:wght@400;500&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#131313);--ink:light-dark(#141414,#ececea);--soft:light-dark(#5f5f5f,#a6a6a2);--line:light-dark(#d6d6d6,#353533);--press:light-dark(#f1f1f1,#242423);--red:light-dark(#c4261a,#ff7a6c);--fill:light-dark(#c4261a,#cf3a2c);--veil:light-dark(#14141466,#000a);
 --serif:Newsreader,Georgia,serif;--sans:'Libre Franklin',system-ui,sans-serif;--ease:cubic-bezier(.2,.7,.2,1);--top:73px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* the reader's own choice wins over the device and the app. Claude's frame pins color-scheme on the root, so set it on body as well */
+:root[data-pick=light],:root[data-pick=light] body{color-scheme:light!important}:root[data-pick=dark],:root[data-pick=dark] body{color-scheme:dark!important}
 *{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--sans);overflow-x:clip}
 h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
@@ -40,6 +43,7 @@ input[type=checkbox]{display:grid;place-content:center}input[type=checkbox]:chec
 .tabs{display:flex;gap:20px}.tabs button{min-height:44px;font-weight:500;color:var(--soft);white-space:nowrap;border-block:2px solid transparent;transition:color .18s,border-color .18s}
 .tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
 .bar .field{width:250px;margin-left:auto}
+#theme{display:grid;place-content:center;width:44px;height:44px;flex:none;margin-right:-12px}#theme svg{display:block;width:20px;height:20px;transition:transform .32s var(--ease)}:root[data-now=dark] #theme svg{transform:rotate(180deg)}
 #note{padding:12px 40px;border-bottom:1px solid var(--line);font-weight:500}
 
 /* the book */
@@ -104,7 +108,7 @@ progress{appearance:none;width:100%;height:3px;border:0;background:var(--line);c
 @media(max-width:1120px){#entry dl div{grid-template-columns:88px 1fr}.page{grid-template-columns:minmax(0,1fr) 300px;gap:0 36px}#first ol,#cols{columns:2}}
 @media(max-width:860px){
 :root{--top:99px}
-.bar{flex-wrap:wrap;padding:4px 18px 0;gap:0 18px}.bar h1{font-size:20px;flex:1 0 auto}.bar .field{flex:0 1 clamp(100px,calc(100vw - 205px),150px);margin:0}.tabs{order:3;width:100%;gap:22px}
+.bar{flex-wrap:wrap;padding:4px 18px 0;gap:0 18px}.bar h1{font-size:20px;flex:1 0 auto}.bar .field{flex:0 1 clamp(100px,calc(100vw - 205px),150px);margin:0}.tabs{order:3;flex:1 1 calc(100% - 62px);gap:22px}#theme{order:4}
 #note{padding:12px 18px}
 .page{display:block;padding:18px 40px 60px 18px}.page h2{font-size:23px}
 #first .pre,#first .nm{font-size:20px}.grp li button{font-size:19px;padding:9px 0}.tools{gap:0 20px}
@@ -123,7 +127,7 @@ dialog{width:100%;max-width:none;margin:auto 0 0}.sheet{padding:18px 18px calc(1
 </style>
 </head>
 <body>
-<header class="bar" id="bar"><h1>Account cleanup</h1><div class="tabs" id="tabs" role="group" aria-label="What to clean up"></div><input class="field" id="q" type="search" aria-label="Search" placeholder="Search" autocomplete="off"></header>
+<header class="bar" id="bar"><h1>Account cleanup</h1><div class="tabs" id="tabs" role="group" aria-label="What to clean up"></div><input class="field" id="q" type="search" aria-label="Search" placeholder="Search" autocomplete="off"><button type="button" id="theme"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"/></svg></button></header>
 <p id="note" role="status" hidden></p>
 <main class="page">
   <div id="book">
@@ -290,6 +294,13 @@ narrow.addEventListener('change',()=>{shut(true);sig='';draw()});
 $('toast').lastElementChild.onclick=()=>{$('toast').classList.remove('on');undo?.();undo=null};
 $('copy').onclick=async()=>{const L=view().G.flatMap(g=>g[1]),t=[$('cnt').textContent,...L.map(a=>M()?`- ${a.name}: last email ${day(a.date)}${pen(a)?', '+SAID[pen(a)]:''}`:`- ${a.name}${a.user?' ('+a.user+')':''}: ${a.status}${pen(a)?', '+SAID[pen(a)]:''}${a.note?'. '+a.note:''}`)].join('\n');
  try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy list',2000)}catch{$('out').hidden=false;$('out').value=t;$('out').focus();$('out').select()}};
+
+/* ---------- theme ---------- */
+{const root=document.documentElement,sys=matchMedia('(prefers-color-scheme:dark)'),base=()=>root.dataset.theme||(sys.matches?'dark':'light'),now=()=>root.dataset.pick||base();
+ const label=()=>{root.dataset.now=now();const t=`Switch to ${now()==='dark'?'light':'dark'} theme`;$('theme').title=t;$('theme').setAttribute('aria-label',t)};
+ // picking the theme the device already uses goes back to following the device
+ $('theme').onclick=()=>{const n=now()==='dark'?'light':'dark',own=n!==base();if(own)root.dataset.pick=n;else delete root.dataset.pick;try{own?localStorage.setItem('theme',n):localStorage.removeItem('theme')}catch{}label()};
+ sys.addEventListener('change',label);new MutationObserver(label).observe(root,{attributeFilter:['data-theme']});label()}
 
 /* ---------- add account ---------- */
 const put=a=>db?.doc(`${root}/extra/${a.id}`).set(a).then(()=>say(''),()=>say('That change did not save. Check your connection and try again.'));
